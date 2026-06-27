@@ -25,11 +25,14 @@ The `(venv)` prefix in the terminal confirms it's active.
 
 I needed a web framework to handle HTTP requests in Python, and a server to actually run it.
 
-I picked FastAPI over Flask because Flask is synchronous and bare i.e., you build everything yourself. FastAPI validates incoming request data automatically, handles async out of the box, and generates interactive API docs at `/docs` for free. For an API-first project, that's the right tradeoff.
+I picked FastAPI over Flask because Flask is synchronous and bare, you build everything yourself. FastAPI validates incoming request data automatically, handles async out of the box, and generates interactive API docs at `/docs` for free. For an API-first project, that's the right tradeoff.
+
+FastAPI is async-first, built on ASGI, the async version of the web 
+server interface. `async def` works natively without workarounds. Flask was built on WSGI and is synchronous by default, adding async to Flask is an afterthought that requires extensions and workarounds.
 
 I didn't use Django because Django is a full web framework built around templates, an ORM, and an admin panel. I'm building an API, not a web application. Django would be fighting me the whole way.
 
-Uvicorn is the actual server: it's what opens port 8000, listens for 
+Uvicorn is the actual server, it opens port 8000, listens for 
 connections, and hands requests to FastAPI. FastAPI alone can't receive a request. I need both.
 
 ## 003: App Instance in main.py
@@ -101,3 +104,21 @@ The other two gitignore entries:
 I split extracted PDF text into overlapping chunks rather than sending the full document to the LLM because LLM has a context window, a hard limit on how many tokens (roughly words) it can process in single request. GPT-4 for example has a limit of around 128,000 tokens. A research paper can range upto 50-100 pages. If entire paper is sent at once, it might hit the limit and even if not, there is alot of irrelevant text. Chunking allows LLM to get focused, with a better and cheaper answer.
 
 Another aspect of chunking matters, which is overlapping. To ensure no information is lost at boundaries of the chunks, overlap is neccessary. If I split a document into clean non-overlapping chunks, a sentence that falls at the boundary between two chunks gets cut in half. Neither chunk has the complete thought. So chunks overlap slightly, the end of chunk 1 repeats at the start of chunk 2.
+
+## 010: PyMuPDF for PDF Text Extraction
+
+To extract raw text from uploaded PDFs, I'm using PyMuPDF (imported as `fitz`). 
+
+It's fast, handles complex real-world PDF layouts well, multi-column formats, embedded fonts, mixed content and is widely used in production systems.
+
+I didn't use PyPDF2 because it struggles with complex layouts and often extracts garbled or incomplete text from anything beyond simple single-column documents. It's largely unmaintained at this point.
+
+I didn't use pdfplumber because it's built for structured data extraction such as tables, forms, precise positioning. That's useful for financial documents or spreadsheet-style PDFs, but overkill and slower for research papers where we just need clean continuous text.
+
+PyMuPDF gives the best balance of speed, accuracy, and simplicity for our use case.
+
+## 011: Async Functions for File Upload
+
+Reading a file upload is I/O, the server has to wait for data to arrive over the network. With a regular `def` function, the entire server freezes during that wait. With `async def`, FastAPI can pause the function at the `await` point, handle other incoming requests, and resume when the file finishes uploading.
+
+In a real API with many concurrent users, blocking the server on every file upload would make it unusable. Async I/O is the correct pattern whenever you're waiting on network or disk operations.
