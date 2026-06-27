@@ -83,3 +83,21 @@ Without `--reload`, the server loads my code once into memory when it starts. An
 
 This is a development-only flag. In production, you never want your 
 live server restarting because a file changed on disk.
+
+## 008: requirements.txt and .gitignore
+
+I created requirements.txt by running `pip freeze > requirements.txt`. 
+
+Anyone who clones this repo can recreate the exact same environment with one command: `pip install -r requirements.txt`. Every package, every exact version, captured.
+
+This is also why venv/ doesn't need to go to GitHub, it's just downloaded packages. requirements.txt already has everything needed to rebuild it. Pushing venv/ would bloat the repo with thousands of auto-generated files for no reason.
+
+The other two gitignore entries:
+`__pycache__/` and `*.pyc`: Python compiles your code to bytecode for faster execution and stores it here. Auto-generated machine-specific, meaningless to anyone reading the code on GitHub.
+`.env`: will hold secret API keys later. This must never be committed. Ever. Keys on GitHub get scraped by bots within minutes.
+
+## 009: Chunking Strategy
+
+I split extracted PDF text into overlapping chunks rather than sending the full document to the LLM because LLM has a context window, a hard limit on how many tokens (roughly words) it can process in single request. GPT-4 for example has a limit of around 128,000 tokens. A research paper can range upto 50-100 pages. If entire paper is sent at once, it might hit the limit and even if not, there is alot of irrelevant text. Chunking allows LLM to get focused, with a better and cheaper answer.
+
+Another aspect of chunking matters, which is overlapping. To ensure no information is lost at boundaries of the chunks, overlap is neccessary. If I split a document into clean non-overlapping chunks, a sentence that falls at the boundary between two chunks gets cut in half. Neither chunk has the complete thought. So chunks overlap slightly, the end of chunk 1 repeats at the start of chunk 2.
