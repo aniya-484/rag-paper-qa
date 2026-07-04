@@ -7,18 +7,20 @@ router = APIRouter()
 async def upload_pdf(file: UploadFile = File(...)):
     contents = await file.read()
 
-    pdf = fitz.open(stream="contents", filetype="pdf")
+    pdf = fitz.open(stream=contents, filetype="pdf")
 
     full_text = ""
 
     for page in pdf:
         full_text += page.get_text()
 
+    page_count = pdf.page_count
+
     pdf.close()
 
     return {
         "filename" : file.filename,
-        "pages" : pdf.page_count,
+        "pages" : page_count,
         "characters" : len(full_text),
         "preview" : full_text[:500]
     }
